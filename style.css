@@ -132,3 +132,75 @@ button.small{border:0;background:color-mix(in srgb,var(--accent) 14%,transparent
   padding:9px 16px;font-size:15px;font-weight:600;cursor:pointer}
 .hint{color:var(--muted);font-size:13px;line-height:1.8;padding:0 4px 14px}
 .msg{padding:14px;border-radius:14px;background:var(--surface);border:1px solid var(--line);font-size:15px;line-height:1.8}
+
+/* =====================================================================
+   المظهر الزجاجي (glass) — يُفعَّل من الإعدادات ← المظهر
+   ===================================================================== */
+:root[data-theme="glass"],:root[data-theme="glass-dark"]{
+  --glass-blur:blur(18px) saturate(165%);
+}
+:root[data-theme="glass"]{
+  --bg:transparent;--surface:rgba(255,255,255,.46);--ink:#12201D;--muted:#4D5E59;
+  --accent:#0B5550;--on-accent:#fff;--gold:#9A7122;--line:rgba(255,255,255,.55);
+  --hero-a:rgba(9,72,68,.88);--hero-b:rgba(20,122,114,.78);
+  --edge:rgba(255,255,255,.65);--hi:rgba(255,255,255,.75);
+  --shadow:0 8px 28px rgba(26,64,58,.14);--field:rgba(255,255,255,.55);
+  --page-bg:
+    radial-gradient(60% 38% at 12% 6%,#86d6c8 0,transparent 62%),
+    radial-gradient(50% 36% at 95% 22%,#f3d58f 0,transparent 62%),
+    radial-gradient(70% 45% at 25% 98%,#92bdea 0,transparent 62%),
+    radial-gradient(45% 35% at 90% 80%,#bfe3d6 0,transparent 62%),#e8f0ed;
+}
+:root[data-theme="glass-dark"]{
+  --bg:transparent;--surface:rgba(255,255,255,.075);--ink:#EAF2EF;--muted:#9DB0AA;
+  --accent:#6FD3C7;--on-accent:#0A1211;--gold:#E0B866;--line:rgba(255,255,255,.12);
+  --hero-a:rgba(14,86,80,.85);--hero-b:rgba(28,128,118,.7);
+  --edge:rgba(255,255,255,.16);--hi:rgba(255,255,255,.18);
+  --shadow:0 10px 30px rgba(0,0,0,.35);--field:rgba(255,255,255,.08);
+  --page-bg:
+    radial-gradient(60% 38% at 10% 6%,#14665e 0,transparent 62%),
+    radial-gradient(50% 36% at 95% 24%,#3a3f86 0,transparent 62%),
+    radial-gradient(70% 45% at 25% 98%,#1d4f80 0,transparent 62%),
+    radial-gradient(45% 35% at 92% 82%,#6b5420 0,transparent 62%),#091110;
+}
+html[data-theme^="glass"],html[data-theme^="glass"] body{background:var(--page-bg);background-attachment:fixed;background-repeat:no-repeat;background-size:cover}
+
+/* الأسطح الزجاجية */
+:root[data-theme^="glass"] :is(.card,.dhikr,.set-group,.search,#list,.msg,#backBtn,#topActions button,#pind,.foot button,button.small,.rd,.resume){
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--edge);box-shadow:var(--shadow),inset 0 1px 0 var(--hi);
+}
+:root[data-theme^="glass"] :is(.card,.dhikr,.set-group,.search,#list,.msg,.rd){background-color:var(--surface)}
+:root[data-theme^="glass"] .resume{background:linear-gradient(135deg,var(--hero-a),var(--hero-b))}
+
+/* الشريط العلوي والسفلي */
+:root[data-theme^="glass"] #topbar{background:transparent}
+:root[data-theme^="glass"] #topbar::after{opacity:.45}
+:root[data-theme^="glass"] #tabs{margin:0 12px calc(10px + env(safe-area-inset-bottom,0));padding:6px 6px;border-radius:26px;
+  background:var(--surface);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid var(--edge);box-shadow:var(--shadow),inset 0 1px 0 var(--hi)}
+:root[data-theme^="glass"] #tabs button.on .ic{background:color-mix(in srgb,var(--accent) 22%,transparent);
+  box-shadow:inset 0 1px 0 var(--hi)}
+
+/* قائمة السور كلوح واحد */
+:root[data-theme^="glass"] #list{border-radius:22px;padding:2px 14px}
+:root[data-theme^="glass"] #list li{border-bottom-color:var(--line)}
+:root[data-theme^="glass"] .search{border-radius:16px}
+:root[data-theme^="glass"] .card,:root[data-theme^="glass"] .dhikr,:root[data-theme^="glass"] .set-group{border-radius:22px}
+:root[data-theme^="glass"] .card::before{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 12px rgba(0,0,0,.15)}
+
+/* صفحة القراءة: لوح زجاجي كبير يُبقي النص مقروءًا */
+:root[data-theme^="glass"] body.reading #view{padding:6px 10px 12px}
+:root[data-theme^="glass"] .rd{border-radius:26px;overflow:hidden}
+:root[data-theme^="glass"] .pager{margin:14px 16px 0}
+:root[data-theme^="glass"] .foot{background:transparent;box-shadow:none;border-top:1px solid var(--line)}
+:root[data-theme^="glass"] .foot button{box-shadow:inset 0 1px 0 var(--hi);border-width:1px}
+:root[data-theme^="glass"] #pind{background:var(--field)}
+:root[data-theme^="glass"] .sura-head{background:color-mix(in srgb,var(--gold) 14%,transparent);border-radius:10px}
+
+/* الحقول */
+:root[data-theme^="glass"] .row input[type=time],:root[data-theme^="glass"] .row select{background:var(--field);border-color:var(--edge)}
+:root[data-theme^="glass"] .row input[type=checkbox]{background:rgba(120,135,130,.35)}
+:root[data-theme^="glass"] .row input[type=checkbox]:checked{background:var(--accent)}
+:root[data-theme^="glass"] .dhikr .meta{border-top-color:var(--line)}
+:root[data-theme="glass-dark"] .dhikr .cnt{background:rgba(111,211,199,.1)}
