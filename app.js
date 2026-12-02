@@ -216,7 +216,7 @@ function renderSettings() {
       <option value="warsh" ${HAS_WARSH ? "" : "disabled"}>ورش عن نافع${HAS_WARSH ? "" : " (غير متوفرة بعد)"}</option>
     </select></div>
     <div class="row"><span>حجم الخط</span><input id="fs" type="range" min="22" max="52" step="2" value="${S.fontSize}"></div>
-    <div class="row"><span>المظهر</span><select id="theme"><option value="light">فاتح</option><option value="dark">داكن</option></select></div>
+    <div class="row"><span>المظهر</span><select id="theme"><option value="light">فاتح</option><option value="dark">داكن</option><option value="glass">زجاجي فاتح</option><option value="glass-dark">زجاجي داكن</option></select></div>
   </div>`;
   h += `<div class="set-group"><h2>التذكيرات</h2>`;
   for (const k in NOTIFS) {
