@@ -306,4 +306,3 @@ view.addEventListener("change", e => {
   }
   if (!load("fath_notif_init", false)) { save("fath_notif_init", true); scheduleNotifications(); }
 })();
-
