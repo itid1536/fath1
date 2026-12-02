@@ -113,10 +113,11 @@ async function renderReader() {
   h += `</div></div><div class="foot"><button data-act="prev">→ السابقة</button><span id="pind"></span><button data-act="next">التالية ←</button></div></div>`;
   view.innerHTML = h;
   paginate();
-  showPage(reader.last ? PG.total - 1 : (PG.startPage[reader.a] || 0));
+  if (reader.last) showPage(PG.total - 1, true);
+  else showPage(PG.startPage[reader.a] || 0, !reader.resume);   // الاستئناف لا يغيّر الموضع المحفوظ
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
     if (!reader || reader.s !== s || !$("#pages")) return;
-    const cur = currentAyah(); paginate(); showPage(PG.startPage[cur] || 0);
+    relayout();
   });
 }
 function paginate() {
@@ -143,30 +144,35 @@ function paginate() {
 }
 function currentAyah() {
   if (!PG) return 0;
-  // أول آية تظهر في هذه الصفحة (حتى لو بدأت في الصفحة السابقة) كي لا يفوتك شيء عند الاستئناف
+  // أول آية تبدأ في هذه الصفحة، وإن لم توجد فأول آية تظهر فيها
+  for (let i = 0; i < PG.startPage.length; i++) if (PG.startPage[i] === PG.p) return i;
   for (let i = 0; i < PG.endPage.length; i++) if (PG.endPage[i] >= PG.p) return i;
   return 0;
 }
-function showPage(p) {
+function showPage(p, userMove) {
   if (!PG) return;
   PG.p = Math.max(0, Math.min(PG.total - 1, p));
   $("#pages").style.transform = `translateX(${PG.p * PG.step}px)`;
   $("#pind").textContent = `صفحة ${AR(PG.p + 1)} من ${AR(PG.total)}`;
-  const a = currentAyah();
-  reader.a = a; reader.last = false;
-  save("fath_pos_" + S.riwaya, { s: reader.s, a });
+  if (userMove) {   // لا نغيّر الموضع المحفوظ عند إعادة ترتيب الصفحات (الخط/الدوران/التحميل)
+    reader.a = currentAyah(); reader.last = false;
+    save("fath_pos_" + S.riwaya, { s: reader.s, a: reader.a });
+  }
+}
+function relayout() {   // إعادة التقسيم مع البقاء عند نفس الآية
+  paginate();
+  showPage(PG.startPage[reader.a] || 0, false);
 }
 function turn(dir) {   // dir = +1 للصفحة التالية، -1 للسابقة
   if (!reader || !PG) return;
   const np = PG.p + dir;
   if (np >= PG.total) { if (reader.s < 114) { reader = { s: reader.s + 1, a: 0 }; render(); } return; }
   if (np < 0) { if (reader.s > 1) { reader = { s: reader.s - 1, a: 0, last: true }; render(); } return; }
-  showPage(np);
+  showPage(np, true);
 }
 function changeFont(d) {
-  const cur = currentAyah();
   S.fontSize = Math.max(22, Math.min(52, S.fontSize + d)); saveS();
-  paginate(); showPage(PG.startPage[cur] || 0);
+  relayout();
 }
 /* سحب الإصبع لتقليب الصفحات */
 (() => {
@@ -181,7 +187,7 @@ function changeFont(d) {
 })();
 window.addEventListener("resize", () => {
   if (!reader || !$("#pages")) return;
-  const cur = currentAyah(); paginate(); showPage(PG.startPage[cur] || 0);
+  relayout();
 });
 
 /* ---------- الأذكار ---------- */
@@ -281,7 +287,7 @@ view.addEventListener("click", e => {
     el.querySelector(".cnt").textContent = AR(left);
     if (left === 0) el.classList.add("done");
   } else if (el.dataset.g) { group = el.dataset.g; render(); }
-  else if (el.dataset.s) { reader = { s: +el.dataset.s, a: +(el.dataset.a || 0) }; render(); }
+  else if (el.dataset.s) { reader = { s: +el.dataset.s, a: +(el.dataset.a || 0), resume: el.classList.contains("resume") }; render(); }
 });
 view.addEventListener("change", e => {
   const t = e.target;
