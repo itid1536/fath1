@@ -57,6 +57,7 @@ function applyTheme() { document.documentElement.dataset.theme = S.theme; }
 function setHeader(title, back) {
   $("#title").textContent = title;
   $("#backBtn").hidden = !back;
+  $("#topActions").hidden = !reader;
   document.body.classList.toggle("reading", !!reader);
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
@@ -85,7 +86,7 @@ function renderQuran() {
   h += `<ul id="list">` + SURAHS.map((n, i) => `<li data-s="${i + 1}"><span class="no">${AR(i + 1)}</span><span>${n}</span></li>`).join("") + `</ul>`;
   view.innerHTML = h;
   $("#q").addEventListener("input", e => {
-    const t = norm(e.target.value);
+    const t = norm(e.target.value).replace(/^سوره\s*/, "");
     document.querySelectorAll("#list li").forEach(li => {
       const i = +li.dataset.s;
       li.hidden = t && !(norm(SURAHS[i - 1]).includes(t) || String(i) === t);
@@ -93,10 +94,10 @@ function renderQuran() {
   });
 }
 
-/* ---------- القرآن: القراءة ---------- */
-let saveTimer = null;
+/* ---------- القرآن: القراءة بنظام الصفحات ---------- */
+let PG = null;   // { startPage:[], total, p, step }
 async function renderReader() {
-  const { s, a } = reader;
+  const { s } = reader;
   setHeader("سورة " + SURAHS[s - 1], true);
   view.innerHTML = `<div class="msg">جارٍ التحميل…</div>`;
   let data;
@@ -104,36 +105,84 @@ async function renderReader() {
   catch (e) { view.innerHTML = `<div class="msg">تعذّر تحميل نص هذه الرواية.</div>`; return; }
   if (!reader || reader.s !== s) return;
   const ayahs = data[s - 1];
-  let h = `<div class="sura-head">سورة ${SURAHS[s - 1]}</div>`;
+  let h = `<div class="rd"><div class="pager" id="pager"><div class="pages" id="pages">`;
+  h += `<div class="sura-head">سورة ${SURAHS[s - 1]}</div>`;
   if (s !== 1 && s !== 9) h += `<div class="bism">${BISMILLAH}</div>`;
-  h += `<div id="text" class="quran" style="font-size:${S.fontSize}px">` +
+  h += `<div id="text" class="quran">` +
        ayahs.map((t, i) => `<span class="ay" data-i="${i}">${t} <span class="num">﴿${AR(i + 1)}﴾</span></span> `).join("") + `</div>`;
-  h += `<div class="pn">` +
-       (s < 114 ? `<button data-go="${s + 1}">السورة التالية</button>` : "") +
-       (s > 1 ? `<button data-go="${s - 1}">السورة السابقة</button>` : "") + `</div>`;
+  h += `</div></div><div class="foot"><button data-act="prev">→ السابقة</button><span id="pind"></span><button data-act="next">التالية ←</button></div></div>`;
   view.innerHTML = h;
-  view.scrollTop = 0;
-  const goTo = () => { const el = view.querySelector(`.ay[data-i="${a}"]`); if (el && a > 0) el.scrollIntoView({ block: "start" }); };
-  goTo();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(goTo);
-  save("fath_pos_" + S.riwaya, { s, a });
+  paginate();
+  showPage(reader.last ? PG.total - 1 : (PG.startPage[reader.a] || 0));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    if (!reader || reader.s !== s || !$("#pages")) return;
+    const cur = currentAyah(); paginate(); showPage(PG.startPage[cur] || 0);
+  });
 }
-function trackPosition() {
-  if (!reader) return;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (!reader) return;
-    const spans = view.querySelectorAll(".ay");
-    if (!spans.length) return;
-    const top = view.getBoundingClientRect().top + 8;
-    let idx = 0;
-    for (let i = 0; i < spans.length; i++) {
-      if (spans[i].getBoundingClientRect().bottom > top) { idx = i; break; }
-    }
-    reader.a = idx;
-    save("fath_pos_" + S.riwaya, { s: reader.s, a: idx });
-  }, 350);
+function paginate() {
+  const pager = $("#pager"), pages = $("#pages");
+  if (!pager || !pages) return;
+  const W = Math.floor(pager.clientWidth), H = Math.floor(pager.clientHeight), g = 40;
+  pages.style.transform = "none";
+  pages.style.width = W + "px";
+  pages.style.height = H + "px";
+  pages.style.columnWidth = W + "px";
+  pages.style.columnGap = g + "px";
+  $("#text").style.fontSize = S.fontSize + "px";
+  const step = W + g, cr = pages.getBoundingClientRect();
+  const pageOf = r => Math.max(0, Math.floor((cr.right - (r.left + r.right) / 2) / step));
+  const spans = pages.querySelectorAll(".ay");
+  const startPage = [], endPage = [];
+  spans.forEach(el => {
+    const rs = el.getClientRects();
+    startPage.push(pageOf(rs[0])); endPage.push(pageOf(rs[rs.length - 1]));
+  });
+  const lr = spans[spans.length - 1].getClientRects();
+  const total = pageOf(lr[lr.length - 1]) + 1;
+  PG = { startPage, endPage, total, p: 0, step };
 }
+function currentAyah() {
+  if (!PG) return 0;
+  // أول آية تظهر في هذه الصفحة (حتى لو بدأت في الصفحة السابقة) كي لا يفوتك شيء عند الاستئناف
+  for (let i = 0; i < PG.endPage.length; i++) if (PG.endPage[i] >= PG.p) return i;
+  return 0;
+}
+function showPage(p) {
+  if (!PG) return;
+  PG.p = Math.max(0, Math.min(PG.total - 1, p));
+  $("#pages").style.transform = `translateX(${PG.p * PG.step}px)`;
+  $("#pind").textContent = `صفحة ${AR(PG.p + 1)} من ${AR(PG.total)}`;
+  const a = currentAyah();
+  reader.a = a; reader.last = false;
+  save("fath_pos_" + S.riwaya, { s: reader.s, a });
+}
+function turn(dir) {   // dir = +1 للصفحة التالية، -1 للسابقة
+  if (!reader || !PG) return;
+  const np = PG.p + dir;
+  if (np >= PG.total) { if (reader.s < 114) { reader = { s: reader.s + 1, a: 0 }; render(); } return; }
+  if (np < 0) { if (reader.s > 1) { reader = { s: reader.s - 1, a: 0, last: true }; render(); } return; }
+  showPage(np);
+}
+function changeFont(d) {
+  const cur = currentAyah();
+  S.fontSize = Math.max(22, Math.min(52, S.fontSize + d)); saveS();
+  paginate(); showPage(PG.startPage[cur] || 0);
+}
+/* سحب الإصبع لتقليب الصفحات */
+(() => {
+  let x0 = null, y0 = null;
+  view.addEventListener("touchstart", e => { if (!reader) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  view.addEventListener("touchend", e => {
+    if (!reader || x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) turn(dx > 0 ? 1 : -1);
+  }, { passive: true });
+})();
+window.addEventListener("resize", () => {
+  if (!reader || !$("#pages")) return;
+  const cur = currentAyah(); paginate(); showPage(PG.startPage[cur] || 0);
+});
 
 /* ---------- الأذكار ---------- */
 async function renderAdhkar() {
@@ -168,11 +217,21 @@ function renderSettings() {
     h += `<div class="row"><label><input type="checkbox" data-n="${k}" ${S.notif[k].on ? "checked" : ""}> ${NOTIFS[k].label}</label>
           <input type="time" data-t="${k}" value="${S.notif[k].time}"></div>`;
   }
-  h += `</div><div class="hint" id="nstatus"></div>`;
+  h += `<div class="row" id="exactRow" hidden><span>التنبيه في الوقت الدقيق غير مسموح به</span><button id="exactBtn" class="small">السماح</button></div>`;
+  h += `</div><div class="hint" id="nstatus"></div>
+    <div class="hint">إن تأخّرت التذكيرات: افتح إعدادات الهاتف ← التطبيقات ← فتح ← البطارية، واختر «غير مقيّد» (أو أوقف تحسين البطارية لهذا التطبيق).</div>`;
   view.innerHTML = h;
   $("#riwaya").value = S.riwaya;
   $("#theme").value = S.theme;
+  checkExact();
 }
+async function checkExact() {
+  const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  const row = $("#exactRow");
+  if (!LN || !row) return;
+  try { const r = await LN.checkExactNotificationSetting(); row.hidden = r.exact_alarm === "granted"; } catch (e) {}
+}
+let pendingExact = false;
 let schedTimer = null;
 function queueSchedule() { clearTimeout(schedTimer); schedTimer = setTimeout(scheduleNotifications, 600); }
 async function scheduleNotifications() {
@@ -194,6 +253,7 @@ async function scheduleNotifications() {
     }
     if (list.length) await LN.schedule({ notifications: list });
     say(list.length ? "تم حفظ التذكيرات." : "جميع التذكيرات متوقفة.");
+    checkExact();
   } catch (e) { say("تعذّر ضبط التذكيرات: " + e.message); }
 }
 
@@ -203,10 +263,17 @@ document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click
 }));
 $("#backBtn").addEventListener("click", goBack);
 
-view.addEventListener("scroll", trackPosition, { passive: true });
+$("#fontUp").addEventListener("click", () => changeFont(2));
+$("#fontDown").addEventListener("click", () => changeFont(-2));
 view.addEventListener("click", e => {
-  const el = e.target.closest("[data-s],[data-go],[data-g],.dhikr");
+  if (e.target.id === "exactBtn") {
+    const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (LN) { pendingExact = true; LN.changeExactNotificationSetting().catch(() => {}); }
+    return;
+  }
+  const el = e.target.closest("[data-s],[data-g],[data-act],.dhikr");
   if (!el) return;
+  if (el.dataset.act) { turn(el.dataset.act === "next" ? 1 : -1); return; }
   if (el.matches(".dhikr")) {
     let left = +el.dataset.left;
     if (left <= 0) return;
@@ -214,7 +281,6 @@ view.addEventListener("click", e => {
     el.querySelector(".cnt").textContent = AR(left);
     if (left === 0) el.classList.add("done");
   } else if (el.dataset.g) { group = el.dataset.g; render(); }
-  else if (el.dataset.go) { reader = { s: +el.dataset.go, a: 0 }; render(); }
   else if (el.dataset.s) { reader = { s: +el.dataset.s, a: +(el.dataset.a || 0) }; render(); }
 });
 view.addEventListener("change", e => {
@@ -234,6 +300,10 @@ view.addEventListener("change", e => {
   if (S.riwaya === "warsh" && !HAS_WARSH) S.riwaya = "hafs";
   render();
   const A = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
-  if (A) A.addListener("backButton", () => { if (!goBack()) A.exitApp(); });
+  if (A) {
+    A.addListener("backButton", () => { if (!goBack()) A.exitApp(); });
+    A.addListener("resume", () => { checkExact(); if (pendingExact) { pendingExact = false; scheduleNotifications(); } });
+  }
   if (!load("fath_notif_init", false)) { save("fath_notif_init", true); scheduleNotifications(); }
 })();
+
