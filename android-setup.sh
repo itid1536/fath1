@@ -11,7 +11,7 @@ sed -i 's|</manifest>|    <uses-permission android:name="android.permission.POST
 if command -v convert >/dev/null 2>&1; then
   mkdir -p "$R/drawable-nodpi" "$R/mipmap-anydpi-v26" "$R/values"
   convert icon-fg.png -resize 432x432 "$R/drawable-nodpi/fath_fg.png"
-  echo '<?xml version="1.0" encoding="utf-8"?><resources><color name="fath_bg">#0E5A57</color></resources>' > "$R/values/fath_colors.xml"
+  echo '<?xml version="1.0" encoding="utf-8"?><resources><color name="fath_bg">#0C332B</color></resources>' > "$R/values/fath_colors.xml"
   for n in ic_launcher ic_launcher_round; do
     echo '<?xml version="1.0" encoding="utf-8"?><adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/fath_bg"/><foreground android:drawable="@drawable/fath_fg"/></adaptive-icon>' > "$R/mipmap-anydpi-v26/$n.xml"
   done
