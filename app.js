@@ -202,7 +202,8 @@ async function renderAdhkar() {
   }
   $("#title").textContent = data[group].title;
   view.innerHTML = data[group].items.map(it => {
-    const text = it.t || it.refs.map(([s, a]) => Q.hafs[s - 1][a - 1]).join(" ");
+    // آيات القرآن تُعرض دائمًا برقم كل آية كما هي في المصحف
+    const text = it.t || it.refs.map(([s, a]) => `${Q.hafs[s - 1][a - 1]} <span class="num">﴿${AR(a)}﴾</span>`).join(" ");
     return `<div class="dhikr" data-left="${it.c}"><p class="quran">${text}</p><div class="meta"><span>${it.note || ""}</span><span class="cnt">${AR(it.c)}</span></div></div>`;
   }).join("");
 }
