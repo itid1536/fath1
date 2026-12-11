@@ -23,12 +23,39 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Tools for mushaf pages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet --user pillow
+
+      - name: Cache mushaf PDF
+        uses: actions/cache@v4
+        with:
+          path: work/mushaf.pdf
+          key: mushaf-pdf-v1
+
+      - name: Cache mushaf pages
+        uses: actions/cache@v4
+        with:
+          path: www/pages
+          key: mushaf-pages-${{ hashFiles('mushaf-config.json') }}
+
       - name: Prepare web files
         run: |
           python3 build_data.py
+          python3 build_pages.py
           cp index.html style.css app.js adhkar.json www/
           mkdir -p www/fonts
           curl -fL -o www/fonts/AmiriQuran.ttf https://github.com/google/fonts/raw/main/ofl/amiriquran/AmiriQuran-Regular.ttf || echo "font download failed, system font will be used"
+
+      - name: Upload mushaf check sheet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mushaf-Check
+          path: out/mushaf-check.png
+          if-no-files-found: ignore
 
       - name: Install tools
         run: npm install
@@ -50,7 +77,7 @@ jobs:
 
       - name: Collect APK
         run: |
-          mkdir out
+          mkdir -p out
           cp android/app/build/outputs/apk/debug/app-debug.apk out/Fath.apk
 
       - uses: actions/upload-artifact@v4
