@@ -2,7 +2,11 @@
 
 /* ---------- بيانات ثابتة ---------- */
 const SURAHS = ["الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر","البلد","الشمس","الليل","الضحى","الشرح","التين","العلق","القدر","البينة","الزلزلة","العاديات","القارعة","التكاثر","العصر","الهمزة","الفيل","قريش","الماعون","الكوثر","الكافرون","النصر","المسد","الإخلاص","الفلق","الناس"];
-const BISMILLAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ";
+// رقم الصفحة التي تبدأ فيها كل سورة في مصحف المدينة (604 صفحة)
+const SURAH_PAGE = [1, 2, 50, 77, 106, 128, 151, 177, 187, 208, 221, 235, 249, 255, 262, 267, 282, 293, 305, 312, 322, 332, 342, 350, 359, 367, 377, 385, 396, 404, 411, 415, 418, 428, 434, 440, 446, 453, 458, 467, 477, 483, 489, 496, 499, 502, 507, 511, 515, 518, 520, 523, 526, 528, 531, 534, 537, 542, 545, 549, 551, 553, 554, 556, 558, 560, 562, 564, 566, 568, 570, 572, 574, 575, 577, 578, 580, 582, 583, 585, 586, 587, 587, 589, 590, 591, 591, 592, 593, 594, 595, 595, 596, 596, 597, 597, 598, 598, 599, 599, 600, 600, 601, 601, 601, 602, 602, 602, 603, 603, 603, 604, 604, 604];
+// رقم الصفحة التي يبدأ فيها كل جزء
+const JUZ_PAGE = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+const TOTAL_PAGES = 604;
 const NOTIFS = {
   morning: { id: 1, label: "أذكار الصباح", body: "حان وقت أذكار الصباح" },
   evening: { id: 2, label: "أذكار المساء", body: "حان وقت أذكار المساء" },
@@ -10,7 +14,7 @@ const NOTIFS = {
   kahf:    { id: 4, label: "سورة الكهف (يوم الجمعة)", body: "اليوم الجمعة، لا تنسَ قراءة سورة الكهف" }
 };
 const DEF = {
-  riwaya: "hafs", fontSize: 30, theme: "light",
+  theme: "light", invert: null,
   notif: {
     morning: { on: true, time: "06:00" }, evening: { on: true, time: "17:00" },
     sleep: { on: true, time: "22:00" }, kahf: { on: true, time: "10:00" }
@@ -21,6 +25,8 @@ const DEF = {
 const $ = s => document.querySelector(s);
 const AR = n => String(n).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
 const norm = s => s.replace(/[\u064B-\u0652\u0670]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
@@ -33,25 +39,38 @@ let S = (() => {
 })();
 const saveS = () => save("fath_settings", S);
 
-/* ---------- تحميل النصوص ---------- */
-const Q = {};
-async function loadQ(r) {
-  if (Q[r]) return Q[r];
-  const res = await fetch(`quran-${r}.json`);
-  if (!res.ok) throw new Error("missing " + r);
-  Q[r] = await res.json();
-  return Q[r];
+/* ---------- تحميل البيانات ---------- */
+let QH = null;   // نص القرآن (يُستخدم لآيات الأذكار فقط)
+async function loadQuranText() {
+  if (QH) return QH;
+  const res = await fetch("quran-hafs.json");
+  if (!res.ok) throw new Error("missing quran text");
+  QH = await res.json();
+  return QH;
 }
 let ADH = null;
 async function loadAdhkar() {
   if (!ADH) ADH = await (await fetch("adhkar.json")).json();
   return ADH;
 }
-let HAS_WARSH = false;
+
+/* ---------- معلومات الصفحة ---------- */
+function surahsOnPage(p) {
+  const starts = [];
+  SURAH_PAGE.forEach((sp, i) => { if (sp === p) starts.push(i); });
+  if (starts.length) return starts;
+  let last = 0;
+  SURAH_PAGE.forEach((sp, i) => { if (sp < p) last = i; });
+  return [last];
+}
+const pageTitle = p => surahsOnPage(p).map(i => SURAHS[i]).join(" و");
+const juzOf = p => { let j = 1; JUZ_PAGE.forEach((jp, i) => { if (jp <= p) j = i + 1; }); return j; };
+const pageSrc = p => `pages/${String(p).padStart(3, "0")}.webp`;
+const isInvert = () => S.invert == null ? /dark/.test(S.theme) : !!S.invert;
 
 /* ---------- الحالة والتنقل ---------- */
 const view = $("#view");
-let tab = "quran", reader = null, group = null;
+let tab = "quran", reader = null, group = null, myForm = null, qmode = "surah", jumpOpen = false;
 
 function applyTheme() { document.documentElement.dataset.theme = S.theme; }
 function setHeader(title, back) {
@@ -62,7 +81,9 @@ function setHeader(title, back) {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
 }
 function goBack() {
+  if (jumpOpen) { closeJump(); return true; }
   if (reader) { reader = null; render(); return true; }
+  if (myForm) { myForm = null; render(); return true; }
   if (group) { group = null; render(); return true; }
   return false;
 }
@@ -74,150 +95,226 @@ function render() {
   return renderSettings();
 }
 
-/* ---------- القرآن: قائمة السور ---------- */
+/* ---------- القرآن: الفهرس ---------- */
 function renderQuran() {
   setHeader("فَتْح", false);
-  const pos = load("fath_pos_" + S.riwaya, null);
+  const last = load("fath_page", null);
   let h = "";
-  if (pos && SURAHS[pos.s - 1]) {
-    h += `<button class="resume" data-s="${pos.s}" data-a="${pos.a}">تابع القراءة<br><b>سورة ${SURAHS[pos.s - 1]} — آية ${AR(pos.a + 1)}</b></button>`;
+  if (last >= 1 && last <= TOTAL_PAGES) {
+    h += `<button class="resume" data-p="${last}">تابع القراءة<br><b>سورة ${pageTitle(last)} — صفحة ${AR(last)}</b></button>`;
   }
-  h += `<input id="q" class="search" type="search" placeholder="ابحث عن سورة بالاسم أو الرقم">`;
-  h += `<ul id="list">` + SURAHS.map((n, i) => `<li data-s="${i + 1}"><span class="no">${AR(i + 1)}</span><span>${n}</span></li>`).join("") + `</ul>`;
+  h += `<div class="seg"><button data-m="surah" class="${qmode === "surah" ? "on" : ""}">السور</button><button data-m="juz" class="${qmode === "juz" ? "on" : ""}">الأجزاء</button></div>`;
+  if (qmode === "surah") {
+    h += `<input id="q" class="search" type="search" placeholder="ابحث عن سورة بالاسم أو الرقم">`;
+    h += `<ul id="list">` + SURAHS.map((n, i) =>
+      `<li data-p="${SURAH_PAGE[i]}"><span class="no">${AR(i + 1)}</span><span>${n}</span><span class="pgno">صفحة ${AR(SURAH_PAGE[i])}</span></li>`).join("") + `</ul>`;
+  } else {
+    h += `<ul id="list">` + JUZ_PAGE.map((p, i) =>
+      `<li data-p="${p}"><span class="no">${AR(i + 1)}</span><span>الجزء ${AR(i + 1)}</span><span class="pgno">صفحة ${AR(p)}</span></li>`).join("") + `</ul>`;
+  }
+  h += `<div class="goto"><input id="gp" type="number" inputmode="numeric" min="1" max="${TOTAL_PAGES}" placeholder="رقم الصفحة (١–${AR(TOTAL_PAGES)})"><button id="gpBtn" class="small">اذهب</button></div>`;
   view.innerHTML = h;
-  $("#q").addEventListener("input", e => {
+  const q = $("#q");
+  if (q) q.addEventListener("input", e => {
     const t = norm(e.target.value).replace(/^سوره\s*/, "");
-    document.querySelectorAll("#list li").forEach(li => {
-      const i = +li.dataset.s;
-      li.hidden = t && !(norm(SURAHS[i - 1]).includes(t) || String(i) === t);
+    document.querySelectorAll("#list li").forEach((li, i) => {
+      li.hidden = t && !(norm(SURAHS[i]).includes(t) || String(i + 1) === t);
     });
   });
 }
+function goToPageFromInput() {
+  const v = parseInt(($("#gp") || {}).value, 10);
+  if (v >= 1 && v <= TOTAL_PAGES) openPage(v);
+  else { const el = $("#gp"); if (el) { el.value = ""; el.placeholder = "اكتب رقماً من ١ إلى " + AR(TOTAL_PAGES); } }
+}
 
-/* ---------- القرآن: القراءة بنظام الصفحات ---------- */
-let PG = null;   // { startPage:[], total, p, step }
-async function renderReader() {
-  const { s } = reader;
-  setHeader("سورة " + SURAHS[s - 1], true);
-  view.innerHTML = `<div class="msg">جارٍ التحميل…</div>`;
-  let data;
-  try { data = await loadQ(S.riwaya); }
-  catch (e) { view.innerHTML = `<div class="msg">تعذّر تحميل نص هذه الرواية.</div>`; return; }
-  if (!reader || reader.s !== s) return;
-  const ayahs = data[s - 1];
-  let h = `<div class="rd"><div class="pager" id="pager"><div class="pages" id="pages">`;
-  h += `<div class="sura-head">سورة ${SURAHS[s - 1]}</div>`;
-  if (s !== 1 && s !== 9) h += `<div class="bism">${BISMILLAH}</div>`;
-  h += `<div id="text" class="quran">` +
-       ayahs.map((t, i) => `<span class="ay" data-i="${i}">${t} <span class="num">﴿${AR(i + 1)}﴾</span></span> `).join("") + `</div>`;
-  h += `</div></div><div class="foot"><button data-act="prev">→ السابقة</button><span id="pind"></span><button data-act="next">التالية ←</button></div></div>`;
-  view.innerHTML = h;
-  paginate();
-  if (reader.last) showPage(PG.total - 1, true);
-  else showPage(PG.startPage[reader.a] || 0, !reader.resume);   // الاستئناف لا يغيّر الموضع المحفوظ
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
-    if (!reader || reader.s !== s || !$("#pages")) return;
-    relayout();
+/* ---------- القرآن: قراءة الصفحات (صور المصحف) ---------- */
+function openPage(p) { reader = { p: clamp(p, 1, TOTAL_PAGES) }; render(); }
+
+let Z = { scale: 1, tx: 0, ty: 0 };
+function applyZoom() {
+  const z = $("#zoom"); if (!z) return;
+  z.style.transform = `translate(${Z.tx}px,${Z.ty}px) scale(${Z.scale})`;
+}
+function resetZoom() { Z = { scale: 1, tx: 0, ty: 0 }; applyZoom(); }
+function clampPan() {
+  const st = $("#stage"); if (!st) return;
+  const mx = (Z.scale - 1) * st.clientWidth / 2, my = (Z.scale - 1) * st.clientHeight / 2;
+  Z.tx = clamp(Z.tx, -mx, mx); Z.ty = clamp(Z.ty, -my, my);
+}
+
+function renderReader() {
+  setHeader("", true);
+  view.innerHTML = `<div class="rd"><div class="stage" id="stage"><div class="zoom" id="zoom">
+      <img id="pimg" alt="" draggable="false"></div><div class="pmsg" id="pmsg" hidden>تعذّر تحميل هذه الصفحة</div></div>
+    <div class="foot"><button data-act="prev">→ السابقة</button><button id="pind" data-act="jump"></button><button data-act="next">التالية ←</button></div>
+    <div class="jumpbox" id="jump" hidden><div class="jb"><label for="jp">اذهب إلى صفحة</label>
+      <input id="jp" type="number" inputmode="numeric" min="1" max="${TOTAL_PAGES}"><div class="btns"><button class="small" data-act="jgo">اذهب</button><button class="small ghost" data-act="jclose">إلغاء</button></div></div></div></div>`;
+  const img = $("#pimg");
+  img.addEventListener("load", () => { $("#pmsg").hidden = true; });
+  img.addEventListener("error", () => { $("#pmsg").hidden = false; });
+  attachGestures();
+  setPage(reader.p);
+}
+function setPage(p) {
+  p = clamp(p, 1, TOTAL_PAGES);
+  reader.p = p;
+  const img = $("#pimg");
+  $("#pmsg").hidden = true;
+  img.src = pageSrc(p);
+  img.alt = "صفحة " + p;
+  img.classList.toggle("inv", isInvert());
+  $("#title").textContent = "سورة " + pageTitle(p);
+  $("#pind").textContent = `صفحة ${AR(p)} · الجزء ${AR(juzOf(p))}`;
+  resetZoom();
+  save("fath_page", p);
+  [p + 1, p - 1, p + 2].forEach(n => { if (n >= 1 && n <= TOTAL_PAGES) { const pre = new Image(); pre.src = pageSrc(n); } });
+}
+function turn(dir) {   // +1 للصفحة التالية، -1 للسابقة
+  if (!reader) return;
+  const np = reader.p + dir;
+  if (np >= 1 && np <= TOTAL_PAGES) setPage(np);
+}
+function openJump() { jumpOpen = true; const j = $("#jump"); j.hidden = false; const i = $("#jp"); i.value = ""; i.focus(); }
+function closeJump() { jumpOpen = false; const j = $("#jump"); if (j) j.hidden = true; }
+function jumpGo() {
+  const v = parseInt($("#jp").value, 10);
+  if (v >= 1 && v <= TOTAL_PAGES) { closeJump(); setPage(v); }
+}
+
+function attachGestures() {
+  const st = $("#stage");
+  const pts = new Map();
+  let start = null, pinch = null, lastTap = 0, moved = false;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  st.addEventListener("pointerdown", e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { st.setPointerCapture(e.pointerId); } catch (_) {}
+    if (pts.size === 2) { pinch = { d: dist(), s: Z.scale }; start = null; }
+    else if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, tx: Z.tx, ty: Z.ty }; moved = false; }
   });
-}
-function paginate() {
-  const pager = $("#pager"), pages = $("#pages");
-  if (!pager || !pages) return;
-  const W = Math.floor(pager.clientWidth), H = Math.floor(pager.clientHeight), g = 40;
-  pages.style.transform = "none";
-  pages.style.width = W + "px";
-  pages.style.height = H + "px";
-  pages.style.columnWidth = W + "px";
-  pages.style.columnGap = g + "px";
-  $("#text").style.fontSize = S.fontSize + "px";
-  const step = W + g, cr = pages.getBoundingClientRect();
-  const pageOf = r => Math.max(0, Math.floor((cr.right - (r.left + r.right) / 2) / step));
-  const spans = pages.querySelectorAll(".ay");
-  const startPage = [], endPage = [];
-  spans.forEach(el => {
-    const rs = el.getClientRects();
-    startPage.push(pageOf(rs[0])); endPage.push(pageOf(rs[rs.length - 1]));
+  st.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2 && pinch) {
+      Z.scale = clamp(pinch.s * dist() / pinch.d, 1, 5);
+      if (Z.scale === 1) { Z.tx = 0; Z.ty = 0; }
+      clampPan(); applyZoom(); moved = true;
+    } else if (pts.size === 1 && start) {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+      if (Z.scale > 1) { Z.tx = start.tx + dx; Z.ty = start.ty + dy; clampPan(); applyZoom(); }
+    }
   });
-  const lr = spans[spans.length - 1].getClientRects();
-  const total = pageOf(lr[lr.length - 1]) + 1;
-  PG = { startPage, endPage, total, p: 0, step };
+  const end = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    if (pts.size === 0 && start) {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Z.scale === 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        turn(dx > 0 ? 1 : -1);   // السحب من اليسار لليمين = الصفحة التالية (كتاب عربي)
+      } else if (!moved) {
+        const now = Date.now();
+        if (now - lastTap < 320) {   // نقر مزدوج: تكبير أو تصغير
+          if (Z.scale > 1) resetZoom();
+          else {
+            const r = st.getBoundingClientRect(); Z.scale = 2.5;
+            Z.tx = (r.left + r.width / 2 - e.clientX) * (Z.scale - 1);
+            Z.ty = (r.top + r.height / 2 - e.clientY) * (Z.scale - 1);
+            clampPan(); applyZoom();
+          }
+          lastTap = 0;
+        } else lastTap = now;
+      }
+      start = null;
+    }
+    if (pts.size < 2) pinch = null;
+  };
+  st.addEventListener("pointerup", end);
+  st.addEventListener("pointercancel", e => { pts.delete(e.pointerId); start = null; pinch = null; });
 }
-function currentAyah() {
-  if (!PG) return 0;
-  // أول آية تبدأ في هذه الصفحة، وإن لم توجد فأول آية تظهر فيها
-  for (let i = 0; i < PG.startPage.length; i++) if (PG.startPage[i] === PG.p) return i;
-  for (let i = 0; i < PG.endPage.length; i++) if (PG.endPage[i] >= PG.p) return i;
-  return 0;
-}
-function showPage(p, userMove) {
-  if (!PG) return;
-  PG.p = Math.max(0, Math.min(PG.total - 1, p));
-  $("#pages").style.transform = `translateX(${PG.p * PG.step}px)`;
-  $("#pind").textContent = `صفحة ${AR(PG.p + 1)} من ${AR(PG.total)}`;
-  if (userMove) {   // لا نغيّر الموضع المحفوظ عند إعادة ترتيب الصفحات (الخط/الدوران/التحميل)
-    reader.a = currentAyah(); reader.last = false;
-    save("fath_pos_" + S.riwaya, { s: reader.s, a: reader.a });
-  }
-}
-function relayout() {   // إعادة التقسيم مع البقاء عند نفس الآية
-  paginate();
-  showPage(PG.startPage[reader.a] || 0, false);
-}
-function turn(dir) {   // dir = +1 للصفحة التالية، -1 للسابقة
-  if (!reader || !PG) return;
-  const np = PG.p + dir;
-  if (np >= PG.total) { if (reader.s < 114) { reader = { s: reader.s + 1, a: 0 }; render(); } return; }
-  if (np < 0) { if (reader.s > 1) { reader = { s: reader.s - 1, a: 0, last: true }; render(); } return; }
-  showPage(np, true);
-}
-function changeFont(d) {
-  S.fontSize = Math.max(22, Math.min(52, S.fontSize + d)); saveS();
-  relayout();
-}
-/* سحب الإصبع لتقليب الصفحات */
-(() => {
-  let x0 = null, y0 = null;
-  view.addEventListener("touchstart", e => { if (!reader) return; x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  view.addEventListener("touchend", e => {
-    if (!reader || x0 === null) return;
-    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) turn(dx > 0 ? 1 : -1);
-  }, { passive: true });
-})();
-window.addEventListener("resize", () => {
-  if (!reader || !$("#pages")) return;
-  relayout();
-});
 
 /* ---------- الأذكار ---------- */
 async function renderAdhkar() {
   setHeader(group ? "" : "الأذكار", !!group);
   let data;
-  try { data = await loadAdhkar(); await loadQ("hafs"); }
+  try { data = await loadAdhkar(); await loadQuranText(); }
   catch (e) { view.innerHTML = `<div class="msg">تعذّر تحميل الأذكار.</div>`; return; }
   if (!group) {
-    view.innerHTML = Object.keys(data).map(k => `<button class="card" data-g="${k}">${data[k].title}<small>${AR(data[k].items.length)} ذكرًا</small></button>`).join("");
+    const mine = myList().length;
+    view.innerHTML = Object.keys(data).map(k => `<button class="card" data-g="${k}">${data[k].title}<small>${AR(data[k].items.length)} ذكرًا</small></button>`).join("") +
+      `<button class="card" data-g="mine">أذكاري<small>${mine ? AR(mine) + " ذكرًا" : "أضف أذكارك الخاصة"}</small></button>`;
     return;
   }
+  if (group === "mine") return renderMine();
   $("#title").textContent = data[group].title;
-  view.innerHTML = data[group].items.map(it => {
+  view.innerHTML = `<button class="small ghost reset" data-act="reset">إعادة العدّ</button>` + data[group].items.map(it => {
     // آيات القرآن تُعرض دائمًا برقم كل آية كما هي في المصحف
-    const text = it.t || it.refs.map(([s, a]) => `${Q.hafs[s - 1][a - 1]} <span class="num">﴿${AR(a)}﴾</span>`).join(" ");
-    return `<div class="dhikr" data-left="${it.c}"><p class="quran">${text}</p><div class="meta"><span>${it.note || ""}</span><span class="cnt">${AR(it.c)}</span></div></div>`;
+    const text = it.t || it.refs.map(([s, a]) => `${QH[s - 1][a - 1]} <span class="num">﴿${AR(a)}﴾</span>`).join(" ");
+    return `<div class="dhikr" data-left="${it.c}" data-total="${it.c}"><p class="quran">${text}</p><div class="meta"><span>${it.note || ""}</span><span class="cnt">${AR(it.c)}</span></div></div>`;
   }).join("");
+}
+
+/* ---------- أذكاري ---------- */
+const myList = () => { const v = load("fath_my_adhkar", []); return Array.isArray(v) ? v : []; };
+function renderMine() {
+  setHeader("أذكاري", true);
+  const list = myList();
+  let h = "";
+  if (myForm) {
+    const cur = list.find(x => x.id === myForm.id) || { t: "", c: 1 };
+    h = `<div class="form"><label for="mt">نص الذكر</label>
+      <textarea id="mt" rows="6" maxlength="1000" dir="auto" placeholder="اكتب الذكر أو الدعاء هنا">${esc(cur.t)}</textarea>
+      <label for="mc">عدد التكرار</label>
+      <input id="mc" type="number" inputmode="numeric" min="1" max="9999" value="${cur.c}">
+      <div class="err" id="merr" hidden></div>
+      <div class="btns"><button class="small" data-my="save">حفظ</button><button class="small ghost" data-my="cancel">إلغاء</button></div></div>`;
+    view.innerHTML = h; return;
+  }
+  h += `<button class="addbtn" data-my="add">＋ إضافة ذكر</button>`;
+  if (!list.length) {
+    h += `<div class="msg">لم تضف أي ذكر بعد. اضغط «إضافة ذكر»، واكتب النص وعدد التكرار الذي تريده.</div>`;
+  } else {
+    h += `<button class="small ghost reset" data-act="reset">إعادة العدّ</button>`;
+    h += list.map(it => `<div class="dhikr" data-left="${it.c}" data-total="${it.c}"><p class="quran" dir="auto">${esc(it.t)}</p>
+      <div class="meta"><span class="acts"><button class="lnk" data-my="edit" data-id="${esc(it.id)}">تعديل</button><button class="lnk del" data-my="del" data-id="${esc(it.id)}">حذف</button></span><span class="cnt">${AR(it.c)}</span></div></div>`).join("");
+  }
+  view.innerHTML = h;
+}
+function mineAction(btn) {
+  const act = btn.dataset.my, id = btn.dataset.id;
+  if (act === "add") { myForm = { id: null }; return renderMine(); }
+  if (act === "edit") { myForm = { id }; return renderMine(); }
+  if (act === "cancel") { myForm = null; return renderMine(); }
+  if (act === "del") {
+    if (!btn.dataset.armed) {   // ضغطة أولى للتأكيد
+      btn.dataset.armed = "1"; btn.textContent = "تأكيد الحذف"; btn.classList.add("armed");
+      setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "حذف"; btn.classList.remove("armed"); } }, 3000);
+      return;
+    }
+    save("fath_my_adhkar", myList().filter(x => x.id !== id)); return renderMine();
+  }
+  if (act === "save") {
+    const t = $("#mt").value.trim(), c = parseInt($("#mc").value, 10), err = $("#merr");
+    const fail = m => { err.textContent = m; err.hidden = false; };
+    if (!t) return fail("اكتب نص الذكر أولاً.");
+    if (!(c >= 1 && c <= 9999)) return fail("عدد التكرار يجب أن يكون من ١ إلى ٩٩٩٩.");
+    const list = myList();
+    if (myForm && myForm.id) { const it = list.find(x => x.id === myForm.id); if (it) { it.t = t; it.c = c; } }
+    else {
+      if (list.length >= 200) return fail("وصلتَ إلى الحد الأقصى (٢٠٠ ذكر).");
+      list.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t, c });
+    }
+    save("fath_my_adhkar", list); myForm = null; return renderMine();
+  }
 }
 
 /* ---------- الإعدادات ---------- */
 function renderSettings() {
   setHeader("الإعدادات", false);
-  let h = `<div class="set-group"><h2>القراءة</h2>
-    <div class="row"><span>الرواية</span><select id="riwaya">
-      <option value="hafs">حفص عن عاصم</option>
-      <option value="warsh" ${HAS_WARSH ? "" : "disabled"}>ورش عن نافع${HAS_WARSH ? "" : " (غير متوفرة بعد)"}</option>
-    </select></div>
-    <div class="row"><span>حجم الخط</span><input id="fs" type="range" min="22" max="52" step="2" value="${S.fontSize}"></div>
+  let h = `<div class="set-group"><h2>المظهر</h2>
     <div class="row"><span>المظهر</span><select id="theme"><option value="light">فاتح</option><option value="dark">داكن</option><option value="glass">زجاجي فاتح</option><option value="glass-dark">زجاجي داكن</option></select></div>
+    <div class="row"><span>عكس ألوان صفحات المصحف (للقراءة الليلية)</span><input id="inv" type="checkbox" ${isInvert() ? "checked" : ""}></div>
   </div>`;
   h += `<div class="set-group"><h2>التذكيرات</h2>`;
   for (const k in NOTIFS) {
@@ -228,10 +325,10 @@ function renderSettings() {
   h += `</div><div class="hint" id="nstatus"></div>
     <div class="hint">إن تأخّرت التذكيرات: افتح إعدادات الهاتف ← التطبيقات ← فتح ← البطارية، واختر «غير مقيّد» (أو أوقف تحسين البطارية لهذا التطبيق).</div>`;
   view.innerHTML = h;
-  $("#riwaya").value = S.riwaya;
   $("#theme").value = S.theme;
   checkExact();
 }
+
 async function checkExact() {
   const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
   const row = $("#exactRow");
@@ -264,47 +361,71 @@ async function scheduleNotifications() {
   } catch (e) { say("تعذّر ضبط التذكيرات: " + e.message); }
 }
 
+
 /* ---------- الأحداث ---------- */
 document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
-  tab = b.dataset.tab; reader = null; group = null; render();
+  tab = b.dataset.tab; reader = null; group = null; myForm = null; render();
 }));
 $("#backBtn").addEventListener("click", goBack);
+$("#invBtn").addEventListener("click", () => {
+  S.invert = !isInvert(); saveS();
+  const img = $("#pimg"); if (img) img.classList.toggle("inv", isInvert());
+});
 
-$("#fontUp").addEventListener("click", () => changeFont(2));
-$("#fontDown").addEventListener("click", () => changeFont(-2));
 view.addEventListener("click", e => {
   if (e.target.id === "exactBtn") {
     const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
     if (LN) { pendingExact = true; LN.changeExactNotificationSetting().catch(() => {}); }
     return;
   }
-  const el = e.target.closest("[data-s],[data-g],[data-act],.dhikr");
+  if (e.target.id === "gpBtn") return goToPageFromInput();
+  const my = e.target.closest("[data-my]");
+  if (my) return mineAction(my);
+  const el = e.target.closest("[data-m],[data-p],[data-g],[data-act],.dhikr");
   if (!el) return;
-  if (el.dataset.act) { turn(el.dataset.act === "next" ? 1 : -1); return; }
+  if (el.dataset.act) {
+    const a = el.dataset.act;
+    if (a === "next") turn(1);
+    else if (a === "prev") turn(-1);
+    else if (a === "jump") openJump();
+    else if (a === "jgo") jumpGo();
+    else if (a === "jclose") closeJump();
+    else if (a === "reset") {
+      document.querySelectorAll(".dhikr").forEach(d => {
+        d.dataset.left = d.dataset.total; d.classList.remove("done");
+        d.querySelector(".cnt").textContent = AR(d.dataset.total);
+      });
+    }
+    return;
+  }
+  if (el.dataset.m) { qmode = el.dataset.m; return renderQuran(); }
+  if (el.dataset.p) return openPage(+el.dataset.p);
+  if (el.dataset.g) { group = el.dataset.g; return render(); }
   if (el.matches(".dhikr")) {
     let left = +el.dataset.left;
     if (left <= 0) return;
     left--; el.dataset.left = left;
     el.querySelector(".cnt").textContent = AR(left);
     if (left === 0) el.classList.add("done");
-  } else if (el.dataset.g) { group = el.dataset.g; render(); }
-  else if (el.dataset.s) { reader = { s: +el.dataset.s, a: +(el.dataset.a || 0), resume: el.classList.contains("resume") }; render(); }
+  }
+});
+view.addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "gp") goToPageFromInput();
+  else if (e.target.id === "jp") jumpGo();
 });
 view.addEventListener("change", e => {
   const t = e.target;
-  if (t.id === "riwaya") { S.riwaya = t.value; }
-  else if (t.id === "theme") { S.theme = t.value; applyTheme(); }
-  else if (t.id === "fs") { S.fontSize = +t.value; }
+  if (t.id === "theme") { S.theme = t.value; applyTheme(); }
+  else if (t.id === "inv") { S.invert = t.checked; }
   else if (t.dataset.n) { S.notif[t.dataset.n].on = t.checked; queueSchedule(); }
   else if (t.dataset.t) { if (!t.value) return; S.notif[t.dataset.t].time = t.value; queueSchedule(); }
   saveS();
 });
 
 /* ---------- البدء ---------- */
-(async function init() {
+(function init() {
   applyTheme();
-  try { HAS_WARSH = (await fetch("quran-warsh.json")).ok; } catch (e) { HAS_WARSH = false; }
-  if (S.riwaya === "warsh" && !HAS_WARSH) S.riwaya = "hafs";
   render();
   const A = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
   if (A) {

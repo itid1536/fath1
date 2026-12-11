@@ -204,3 +204,44 @@ html[data-theme^="glass"],html[data-theme^="glass"] body{background:var(--page-b
 :root[data-theme^="glass"] .row input[type=checkbox]:checked{background:var(--accent)}
 :root[data-theme^="glass"] .dhikr .meta{border-top-color:var(--line)}
 :root[data-theme="glass-dark"] .dhikr .cnt{background:rgba(111,211,199,.1)}
+
+/* =====================================================================
+   قارئ صفحات المصحف + أذكاري
+   ===================================================================== */
+#list li::after{margin-inline-start:6px}
+.pgno{margin-inline-start:auto;font-family:system-ui,"Noto Sans Arabic",sans-serif;font-size:13px;color:var(--muted)}
+.seg{display:flex;gap:6px;padding:4px;margin-bottom:12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.seg button{flex:1;border:0;background:none;color:var(--muted);padding:10px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+.seg button.on{background:var(--surface);color:var(--accent);box-shadow:var(--shadow)}
+.goto{display:flex;gap:10px;margin:18px 0 6px}
+.goto input{flex:1;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:16px;font-family:inherit}
+
+.stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.zoom{width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform-origin:center;will-change:transform}
+.zoom img{max-width:100%;max-height:100%;object-fit:contain;-webkit-user-drag:none;pointer-events:none;background:#fff}
+.zoom img.inv{filter:invert(1) hue-rotate(180deg) brightness(.92);background:#000}
+.pmsg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:16px;text-align:center;padding:20px}
+.jumpbox{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.45);z-index:5}
+.jb{width:min(320px,86%);background:var(--surface,#fff);color:var(--ink);border-radius:20px;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+:root:not([data-theme^="glass"]) .jb{background:var(--surface)}
+:root[data-theme^="glass"] .jb{background:var(--page-bg);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.jb label,.form label{display:block;font-size:14px;color:var(--muted);margin:0 0 6px}
+.jb input,.form input,.form textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:17px;font-family:inherit;margin-bottom:14px}
+.form textarea{resize:vertical;min-height:130px;line-height:1.9}
+.btns{display:flex;gap:10px}
+.btns .small{flex:1}
+button.ghost{background:transparent!important;border:1px solid var(--line)!important;color:var(--muted)!important;box-shadow:none!important}
+
+.addbtn{display:block;width:100%;border:0;border-radius:16px;padding:15px;margin-bottom:14px;background:linear-gradient(135deg,var(--hero-a),var(--hero-b));color:#fff;font-size:17px;font-weight:600;font-family:inherit;cursor:pointer}
+button.reset{display:block;margin:0 0 12px auto}
+.form{background:var(--surface);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+.err{color:#c0392b;font-size:14px;margin:-6px 0 12px}
+.acts{display:flex;gap:14px}
+.lnk{border:0;background:none;color:var(--accent);font-size:14px;font-family:inherit;padding:6px 0;cursor:pointer}
+.lnk.del{color:#b04a3a}
+.lnk.armed{font-weight:700;color:#c0392b}
+.dhikr p{white-space:pre-wrap}
+
+.foot button{white-space:nowrap;padding:11px 14px}
+#pind{white-space:nowrap}
+#topActions svg{display:block}
